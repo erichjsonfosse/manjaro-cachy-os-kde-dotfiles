@@ -17,6 +17,10 @@ gh-cli-get-pr-review-comments() {
           nodes {
             isResolved
             path
+            line
+            startLine
+            originalLine
+            originalStartLine
             comments(first: 1) {
               nodes {
                 author { login }
@@ -28,5 +32,11 @@ gh-cli-get-pr-review-comments() {
         }
       }
     }
-  }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | "File: \(.path)\n[\(.comments.nodes[0].author.login)] \(.comments.nodes[0].url)\n\(.comments.nodes[0].body)\n"'
+  }' --jq '
+    .data.repository.pullRequest.reviewThreads.nodes[]
+    | select(.isResolved == false)
+    | (if .line != null then {start: .startLine, end: .line} else {start: .originalStartLine, end: .originalLine} end) as $loc
+    | (if $loc.end == null then "" elif ($loc.start != null and $loc.start != $loc.end) then ":\($loc.start)-\($loc.end)" else ":\($loc.end)" end) as $line_suffix
+    | "File: \(.path)\($line_suffix)\n[\(.comments.nodes[0].author.login)] \(.comments.nodes[0].url)\n\(.comments.nodes[0].body)\n"
+  '
 }
